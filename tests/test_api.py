@@ -66,9 +66,15 @@ class TestApi(unittest.TestCase):
     def test_bad_limit_rejected(self):
         self.assertEqual(self.client.get("/runs?limit=500").status_code, 400)
 
+    def test_whitespace_message_rejected(self):
+        """BUG-1: a message with only spaces must be rejected with 422."""
+        body = {"overall_status": "OK",
+                "findings": [{"area": "Tablespace",
+                              "severity": "LOW",
+                              "message": "   "}]}
+        r = self.client.post("/runs", json=body)
+        self.assertEqual(r.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
-
-
-    

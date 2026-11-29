@@ -1,11 +1,11 @@
 """DBA-Pulse backend API (FastAPI). All SQL stays in database.py."""
-from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from typing import List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
 
 from src import database
 
@@ -25,6 +25,24 @@ class FindingIn(BaseModel):
     area: Optional[str] = Field(None, examples=["Backups"])
     severity: Severity
     message: str = Field(..., min_length=1)
+
+    @field_validator("message")
+    @classmethod
+    def message_not_blank(cls, value):
+        """Trim spaces and reject a message that is empty after trimming (BUG-1 fix)."""
+        value = value.strip()
+        if not value:
+            raise ValueError("message must not be blank")
+        return value
+
+    @field_validator("area")
+    @classmethod
+    def clean_area(cls, value):
+        """Area is optional: trim it, and store a blank area as no area."""
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
 
 
 class RunIn(BaseModel):
@@ -97,6 +115,8 @@ def delete_run(run_id: int):
 def latest_report():
     if not REPORT_PATH.exists():
         raise HTTPException(status_code=404, detail="Report not generated yet")
-    return FileResponse(REPORT_PATH, media_type="text/html") 
+    return FileResponse(REPORT_PATH, media_type="text/html")
 
+
+# The dashboard must be mounted last so it does not hide the API routes.
 app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
