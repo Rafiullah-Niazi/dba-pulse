@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS findings (
     message   TEXT    NOT NULL,
     FOREIGN KEY (run_id) REFERENCES runs(id) ON DELETE CASCADE
 );
+-- Day 13: index so "get findings of a run" and cascade delete do not scan the whole table
+CREATE INDEX IF NOT EXISTS idx_findings_run_id ON findings(run_id);
 """
 
 
@@ -81,6 +83,7 @@ def get_findings(run_id, db_path=None):
     finally:
         conn.close()
 
+
 def get_run(run_id, db_path=None):
     """Return one run as a sqlite3.Row, or None if it does not exist."""
     conn = get_connection(db_path)
@@ -89,7 +92,6 @@ def get_run(run_id, db_path=None):
             "SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
     finally:
         conn.close()
-        
 
 
 # UPDATE
