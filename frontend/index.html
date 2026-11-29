@@ -3,44 +3,140 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DBA-Pulse Dashboard</title>
 <style>
-body{font-family:Arial,sans-serif;margin:30px;color:#2c3e50;max-width:900px}
-h1{margin-bottom:4px}.card{border:1px solid #ccc;border-radius:6px;padding:15px;margin:15px 0}
-table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:8px;text-align:left}
-th{background:#2c3e50;color:#fff}label{display:block;margin-top:8px}
-input,select{padding:6px;width:100%;box-sizing:border-box}
-button{padding:8px 14px;margin-top:10px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
-#msg{padding:10px;border-radius:4px;display:none;margin:10px 0}
-.err{background:#fdecea;color:#b71c1c}.ok{background:#e8f5e9;color:#1b5e20}
-.CRITICAL{color:#c0392b;font-weight:bold}.WARNING,.HIGH{color:#d35400}.OK,.LOW{color:#27ae60}
+/* ---------- Design tokens: one place for colours and spacing ---------- */
+:root{
+  --bg:#f3f5f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+  --dark:#1e3a5f; --primary:#2563eb;
+  --ok:#16a34a; --warn:#d97706; --crit:#dc2626;
+  --radius:8px; --gap:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0}
+
+/* ---------- Header / navigation ---------- */
+.topbar{background:var(--dark);color:#fff;padding:12px var(--gap);display:flex;
+  justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.topbar h1{margin:0;font-size:1.3rem}
+.topbar nav a{color:#fff;text-decoration:none;margin-left:16px;opacity:.9}
+.topbar nav a:hover{opacity:1;text-decoration:underline}
+
+/* ---------- Layout ---------- */
+.container{max-width:1000px;margin:0 auto;padding:var(--gap)}
+.subtitle{color:var(--muted);margin:0 0 var(--gap)}
+.card{background:var(--card);border-radius:var(--radius);padding:var(--gap);
+  margin-bottom:var(--gap);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.card h2{margin:0 0 12px;font-size:1.15rem}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* ---------- Message box (sticky so it is always visible) ---------- */
+#msg{display:none;position:sticky;top:8px;z-index:10;padding:10px 12px;
+  border-radius:var(--radius);margin-bottom:var(--gap);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.err{background:#fee2e2;color:#991b1b}
+.ok{background:#dcfce7;color:#166534}
+
+/* ---------- Tables (scroll sideways on small screens) ---------- */
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{background:var(--dark);color:#fff;white-space:nowrap}
+tbody tr:hover td{background:#f9fafb}
+.actions{white-space:nowrap}
+.muted{color:var(--muted)}
+
+/* ---------- Status and severity badges ---------- */
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;
+  font-size:.8rem;font-weight:bold}
+.badge.OK,.badge.LOW{background:var(--ok)}
+.badge.WARNING,.badge.MEDIUM{background:var(--warn)}
+.badge.CRITICAL,.badge.HIGH{background:var(--crit)}
+
+/* ---------- Forms and buttons ---------- */
+label{display:block;margin-top:12px;font-weight:600;font-size:.9rem}
+input,select{width:100%;padding:10px;margin-top:4px;border:1px solid #d1d5db;
+  border-radius:var(--radius);font-size:1rem;background:#fff}
+input:focus,select:focus{outline:2px solid var(--primary);border-color:var(--primary)}
+.hint{font-weight:normal;color:var(--muted);font-size:.8rem}
+button{padding:8px 14px;border:0;border-radius:var(--radius);background:var(--primary);
+  color:#fff;cursor:pointer;font-size:.9rem}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#e5e7eb;color:var(--text)}
+button.danger{background:var(--crit)}
+#submit{margin-top:16px}
+
+/* ---------- Mobile adjustments ---------- */
+@media (max-width:600px){
+  .container{padding:8px}
+  th,td{padding:8px;font-size:.9rem}
+  #submit{width:100%;padding:12px}
+  .topbar nav a:first-child{margin-left:0}
+}
 </style></head><body>
-<h1>DBA-Pulse Dashboard</h1>
-<p>Frontend connected to the FastAPI backend and SQLite database.</p>
-<div id="msg"></div>
 
-<div class="card"><h2>Analysis runs</h2>
-<p id="loading" style="display:none">Loading runs...</p>
-<p id="empty" style="display:none">No runs found yet. Create the first run below.</p>
-<table id="runs" style="display:none"><thead><tr><th>ID</th><th>Run time</th><th>Status</th>
-<th>Findings</th><th>Actions</th></tr></thead><tbody></tbody></table>
-<button id="refresh">Refresh</button></div>
+<header class="topbar">
+  <h1>DBA-Pulse Dashboard</h1>
+  <nav><a href="#runs-card">Runs</a><a href="#create-card">New run</a></nav>
+</header>
 
-<div class="card" id="detail" style="display:none"><h2 id="dtitle"></h2>
-<table><thead><tr><th>Area</th><th>Severity</th><th>Message</th></tr></thead><tbody id="fbody"></tbody></table></div>
+<div class="container">
+<p class="subtitle">Frontend connected to the FastAPI backend and SQLite database.</p>
+<div id="msg" role="status" aria-live="polite"></div>
 
-<div class="card"><h2>Create a new run</h2>
-<label>Overall status
-<select id="status"><option>OK</option><option>WARNING</option><option>CRITICAL</option></select></label>
-<label>Finding area <input id="area" placeholder="e.g. Tablespace"></label>
-<label>Severity <select id="sev"><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></label>
-<label>Message <input id="message" placeholder="e.g. USERS_DATA is 91% full"></label>
-<button id="submit">Create run</button></div>
+<div class="card" id="runs-card">
+  <div class="card-head"><h2>Analysis runs</h2>
+    <button id="refresh" class="secondary">Refresh</button></div>
+  <p id="loading" class="muted" style="display:none">Loading runs...</p>
+  <p id="empty" class="muted" style="display:none">No runs found yet. Create the first run below.</p>
+  <div class="table-wrap">
+    <table id="runs" style="display:none"><thead><tr><th>ID</th><th>Run time</th><th>Status</th>
+    <th>Findings</th><th>Actions</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<div class="card" id="detail" style="display:none">
+  <div class="card-head"><h2 id="dtitle"></h2>
+    <button id="closeDetail" class="secondary">Close</button></div>
+  <div class="table-wrap">
+    <table><thead><tr><th>Area</th><th>Severity</th><th>Message</th></tr></thead>
+    <tbody id="fbody"></tbody></table>
+  </div>
+</div>
+
+<div class="card" id="create-card"><h2>Create a new run</h2>
+  <label for="status">Overall status</label>
+  <select id="status"><option>OK</option><option>WARNING</option><option>CRITICAL</option></select>
+  <label for="area">Finding area <span class="hint">(required)</span></label>
+  <input id="area" placeholder="e.g. Tablespace">
+  <label for="sev">Severity</label>
+  <select id="sev"><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select>
+  <label for="message">Message <span class="hint">(required)</span></label>
+  <input id="message" placeholder="e.g. USERS_DATA is 91% full">
+  <button id="submit">Save run</button>
+</div>
+</div>
 
 <script>
 const API = "";  // same origin as FastAPI; change to http://127.0.0.1:8000 if served elsewhere
 const $ = id => document.getElementById(id);
-function show(text, ok){const m=$("msg");m.textContent=text;m.className=ok?"ok":"err";m.style.display="block";}
+const findingsCache = {};   // run id -> findings, so "View findings" does not call the API twice
+let msgTimer = null;
+
+// Show a message box; success messages disappear after 5 seconds, errors stay.
+function show(text, ok){
+  const m = $("msg");
+  m.textContent = text; m.className = ok ? "ok" : "err"; m.style.display = "block";
+  clearTimeout(msgTimer);
+  if(ok) msgTimer = setTimeout(() => { m.style.display = "none"; }, 5000);
+}
+
+// Escape text before inserting it into the page (blocks HTML injection).
 function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
 
+// Coloured badge for a status or severity value.
+function badge(v){ return `<span class="badge ${esc(v)}">${esc(v)}</span>`; }
+
+// One wrapper around fetch(): clear errors for network, 4xx and 422 problems.
 async function api(path, options){
   let res;
   try { res = await fetch(API + path, options); }
@@ -55,41 +151,62 @@ async function api(path, options){
   return data;
 }
 
+// Show the empty state when the table has no rows.
+function updateEmptyState(){
+  const rows = $("runs").querySelector("tbody").children.length;
+  $("empty").style.display = rows === 0 ? "block" : "none";
+  $("runs").style.display = rows === 0 ? "none" : "table";
+}
+
+// Load the latest runs from the API and draw the table.
 async function loadRuns(){
+  const refresh = $("refresh");
+  refresh.disabled = true;                                  // avoid duplicate refresh requests
   $("loading").style.display="block"; $("runs").style.display="none"; $("empty").style.display="none";
   try{
     const runs = await api("/runs?limit=20");
     const tb = $("runs").querySelector("tbody"); tb.innerHTML="";
-    if(runs.length===0){ $("empty").style.display="block"; }
-    else{
-      runs.forEach(r=>{
-        const tr=document.createElement("tr");
-        tr.innerHTML=`<td>${r.id}</td><td>${esc(r.run_time)}</td><td class="${esc(r.overall_status)}">${esc(r.overall_status)}</td>
-        <td>${r.finding_count}</td><td><button data-v="${r.id}">View</button> <button data-d="${r.id}">Delete</button></td>`;
-        tb.appendChild(tr);
-      });
-      $("runs").style.display="table";
-    }
+    runs.forEach(r=>{
+      const tr=document.createElement("tr");
+      tr.innerHTML=`<td>${r.id}</td><td>${esc(r.run_time)}</td><td>${badge(r.overall_status)}</td>
+      <td>${r.finding_count}</td>
+      <td class="actions"><button data-v="${r.id}">View findings</button>
+      <button class="danger" data-d="${r.id}">Delete run</button></td>`;
+      tb.appendChild(tr);
+    });
+    updateEmptyState();
   }catch(e){ show(e.message,false); }
-  finally{ $("loading").style.display="none"; }
+  finally{ $("loading").style.display="none"; refresh.disabled=false; }
 }
 
+// Show the findings of one run (from the cache when already loaded).
 async function viewRun(id){
   try{
-    const f = await api("/runs/"+id+"/findings");
+    if(!findingsCache[id]) findingsCache[id] = await api("/runs/"+id+"/findings");
+    const f = findingsCache[id];
     $("dtitle").textContent="Findings of run "+id;
-    $("fbody").innerHTML = f.length ? f.map(x=>`<tr><td>${esc(x.area)}</td><td class="${esc(x.severity)}">${esc(x.severity)}</td><td>${esc(x.message)}</td></tr>`).join("")
-                                    : "<tr><td colspan=3>No findings for this run.</td></tr>";
+    $("fbody").innerHTML = f.length
+      ? f.map(x=>`<tr><td>${esc(x.area || "-")}</td><td>${badge(x.severity)}</td><td>${esc(x.message)}</td></tr>`).join("")
+      : "<tr><td colspan=3>No findings for this run.</td></tr>";
     $("detail").style.display="block";
+    $("detail").scrollIntoView({behavior:"smooth", block:"nearest"});
   }catch(e){ show(e.message,false); }
 }
 
-async function deleteRun(id){
-  if(!confirm("Delete run "+id+" and its findings?")) return;
-  try{ await api("/runs/"+id,{method:"DELETE"}); show("Run "+id+" deleted.",true); $("detail").style.display="none"; loadRuns(); }
-  catch(e){ show(e.message,false); }
+// Delete a run after confirmation and remove its row without reloading the table.
+async function deleteRun(id, row){
+  if(!confirm("Delete run "+id+" and its findings? This cannot be undone.")) return;
+  try{
+    await api("/runs/"+id,{method:"DELETE"});
+    delete findingsCache[id];
+    if(row) row.remove();
+    updateEmptyState();
+    $("detail").style.display="none";
+    show("Run "+id+" deleted.",true);
+  }catch(e){ show(e.message,false); }
 }
 
+// Create a run: validate, disable the button, send POST /runs, reload the table.
 $("submit").addEventListener("click", async ()=>{
   const area=$("area").value.trim(), message=$("message").value.trim();
   if(!area || !message){ show("Please fill in the area and the message.",false); return; }   // frontend validation
@@ -100,15 +217,15 @@ $("submit").addEventListener("click", async ()=>{
     show("Run created with id "+r.run_id+".",true);
     $("area").value=""; $("message").value=""; loadRuns();
   }catch(e){ show(e.message,false); }
-  finally{ btn.disabled=false; btn.textContent="Create run"; }
+  finally{ btn.disabled=false; btn.textContent="Save run"; }
 });
 
 $("refresh").addEventListener("click", loadRuns);
+$("closeDetail").addEventListener("click", ()=>{ $("detail").style.display="none"; });
 $("runs").addEventListener("click", e=>{
   if(e.target.dataset.v) viewRun(e.target.dataset.v);
-  if(e.target.dataset.d) deleteRun(e.target.dataset.d);
+  if(e.target.dataset.d) deleteRun(e.target.dataset.d, e.target.closest("tr"));
 });
 loadRuns();
 </script></body></html>
-
 
