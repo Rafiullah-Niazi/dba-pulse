@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 venv/
+data/analysis.json
+data/collected_data.json
+data/report.html
+

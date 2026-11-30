@@ -1,12 +1,14 @@
-#DBA-Pulse
+# DBA-Pulse
 
-Automated daily database health report with an AI-written summary.
+Database health monitoring pipeline for DBAs.
 
-DBA-Pulse reads database health data (backup, tablespace, sessions and error log), checks it against simple rules, asks the Gemini API (free tier) to write a short plain-English summary, and builds a daily report as HTML and PDF.
+DBA-Pulse reads database health data (backup, tablespace, sessions and error log), checks it against simple risk rules, saves every run in SQLite and builds an HTML report. A FastAPI backend and a web dashboard let you list, view, create and delete runs in the browser. Next steps: a short plain-English summary written by the Gemini API (free tier), charts with a 7-day trend, and PDF export.
 
 Built as part of the UNAI TECH Virtual Internship 2026 (AI & Automation).
 
-## Current Status (Phase 1, Day 13)
+**Project review (Day 14):** [Progress report](docs/PROGRESS_REPORT.md) | [December roadmap](docs/ROADMAP.md) | [Demo video](ADD_VIDEO_LINK_HERE)
+
+## Current Status (Phase 1, Day 14)
 
 | Step | Module | Board tasks | Status |
 |------|--------|-------------|--------|
@@ -21,30 +23,36 @@ Built as part of the UNAI TECH Virtual Internship 2026 (AI & Automation).
 | 9 | `charts.py`, 7-day trend and final report template | T11 | Planned |
 | 10 | PDF export | T12 | Planned |
 
-**What works today:** the collector, analyzer and report generator are connected by `main.py`. Each run is also saved in SQLite (`data/dba_pulse.db`), a FastAPI backend lets you list, create, update and delete runs, and a web dashboard shows and manages the runs in the browser. All 38 automated tests pass, and the 20 functional test cases (`day12_checks.py`) pass 20 of 20.
+**What works today:** the collector, analyzer and report generator are connected by `main.py`. Each run is also saved in SQLite (`data/dba_pulse.db`), a FastAPI backend lets you list, create, update and delete runs, and a web dashboard shows and manages the runs in the browser. All 38 automated tests pass, and the 20 functional test cases (`day12_checks.py`) pass 20 of 20. A fresh clone was installed and tested on Day 14 using the steps in "Setup" below.
 
-**Not built yet:** AI summary, charts and 7-day trend, PDF export.
+**Not built yet:** AI summary, charts and 7-day trend, PDF export, daily scheduling.
 
 ## Architecture
 
 ![DBA-Pulse architecture](docs/architecture.png)
 
+Green = implemented, grey dashed = planned.
+
 ```mermaid
 flowchart LR
-    A["data/*.csv"] --> B[collector.py]
-    B --> C[analyzer.py]
-    CFG[config.yaml] --> C
-    C --> DB[(database.py - SQLite)]
-    C --> E[ai_summary.py]
-    KEY[".env API key"] --> E
-    DB --> F[charts.py]
-    C --> G[report_generator.py]
-    E --> G
-    F --> G
-    G --> H["HTML + PDF report"]
-    API[api.py - FastAPI] <--> DB
-    UI[frontend/index.html - dashboard] <--> API
-    M[main.py] -.runs each step.-> B
+    CSV["data/*.csv (sample data)"] --> COL[collector.py]
+    COL --> ANA[analyzer.py]
+    CFG[config.yaml] --> ANA
+    ANA --> DB[("SQLite: database.py")]
+    ANA --> REP[report_generator.py]
+    REP --> HTML["HTML report"]
+    DB <--> API["FastAPI: api.py"]
+    UI["Dashboard: frontend/index.html"] <--> API
+    MAIN["main.py"] -.runs.-> COL
+    ANA -.-> AI["ai_summary.py (Gemini)"]
+    DB -.-> CH["charts.py (7-day trend)"]
+    AI -.-> REP
+    CH -.-> REP
+    REP -.-> PDF["PDF export"]
+    classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef planned fill:#f3f4f6,stroke:#9ca3af,color:#374151,stroke-dasharray: 5 5
+    class CSV,COL,ANA,CFG,DB,REP,HTML,API,UI,MAIN done
+    class AI,CH,PDF planned
 ```
 
 `main.py` calls each module in order. Each step saves its result as a JSON file that the next step reads, and the analysis is also stored in SQLite. The FastAPI backend reads and writes the same database through `database.py`, and the dashboard talks to the backend with `fetch()`. Only `ai_summary.py` will talk to the internet, and if the AI call fails a fallback text will be used so the report is still produced.
@@ -71,7 +79,7 @@ Full requirements, feature and module breakdown, priorities and task list: [docs
 | API | `src/api.py` | FastAPI backend: REST endpoints for runs and findings, input validation and error codes |
 | Dashboard | `frontend/index.html` | Web page that lists runs, shows findings, creates and deletes runs |
 | AI summary | `src/ai_summary.py` | Calls the Gemini API for a short summary, with fallback text (planned) |
-| Chart generator | `src/charts.py` | Draws the storage chart with matplotlib (planned) |
+| Chart generator | `src/charts.py` | Draws the storage chart and the 7-day trend with matplotlib (planned) |
 
 ## Folder structure
 
@@ -79,25 +87,35 @@ Full requirements, feature and module breakdown, priorities and task list: [docs
 dba-pulse/
 ├── config/
 │   └── config.yaml          thresholds for the rules
-├── data/                    sample data and generated files
+├── data/                    sample CSV files (generated outputs are ignored by Git)
 ├── docs/
+│   ├── REQUIREMENTS.md      requirements, modules and task list
+│   ├── PROGRESS_REPORT.md   Day 14 progress report
+│   ├── ROADMAP.md           December roadmap
 │   ├── architecture.png     architecture diagram
 │   ├── database.md          database schema and operations
 │   ├── api.md               API endpoints
+│   ├── collector-notes.md   notes on the collector
 │   ├── testing/             Day 12 test report and results
-│   └── day13/               Day 13 before/after screenshots
+│   ├── day13/               Day 13 before/after screenshots
+│   └── screenshots/         Day 14 application screenshots
 ├── frontend/
 │   └── index.html           web dashboard
+├── output/                  folder for generated files
 ├── scripts/
 │   ├── make_sample_data.py  creates the sample data
-│   └── db_demo.py           CRUD demonstration
+│   ├── db_demo.py           CRUD demonstration
+│   └── setup_day3.ps1       project setup script (Day 3)
 ├── src/
 │   ├── collector.py
 │   ├── analyzer.py
 │   ├── report_generator.py
 │   ├── database.py
-│   └── api.py
+│   ├── api.py
+│   ├── ai_summary.py        planned
+│   └── charts.py            planned
 ├── templates/
+│   └── report.html.j2
 ├── tests/
 │   ├── test_collector.py
 │   ├── test_analyzer.py
@@ -114,6 +132,8 @@ dba-pulse/
 ```
 
 ## Setup
+
+Tested on Windows with Python 3.14.
 
 ```powershell
 git clone https://github.com/Rafiullah-Niazi/dba-pulse.git
@@ -235,11 +255,12 @@ Test evidence: `docs/day13/tests-38-ok.png`
 - Day 11: Web dashboard added and connected to the backend (`frontend/index.html`)
 - Day 12: 20 functional test cases run (19 passed, 1 bug found: whitespace-only message)
 - Day 13: BUG-1 fixed (20 of 20), dashboard UI/UX and responsive improvements, database index, 38 tests pass
+- Day 14: Monthly review: repository cleanup, fresh-clone install check, progress report, updated architecture diagram and December roadmap
 - Next: AI summary with the Gemini API
 
 ## Tools
 
-Python, SQLite, FastAPI, Gemini API (free tier), Jinja2, matplotlib, ReportLab. Everything used in this project is free.
+Python 3.14, SQLite, FastAPI, Uvicorn, Pydantic, HTML/CSS/JavaScript, unittest and Git/GitHub. Planned: Gemini API (free tier), matplotlib and ReportLab. Everything used in this project is free.
 
 ## Author
 
