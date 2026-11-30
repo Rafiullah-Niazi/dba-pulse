@@ -217,7 +217,7 @@ def write_reports():
     ]
 
     # markdown
-    md = [f"# Day 12 - Testing Report (DBA-Pulse)\n", f"Run date: {now}  \nRepo: {REPO}\n",
+    md = ["# Day 12 - Testing Report (DBA-Pulse)\n", f"Run date: {now}  \nRepo: {REPO}\n",
           f"**Executed:** {total} | **Pass:** {passed} | **Fail:** {len(failed)}\n",
           "| ID | Module | Scenario | Input | Expected | Actual | Status |", "|---|---|---|---|---|---|---|"]
     for r in results:

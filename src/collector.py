@@ -11,7 +11,6 @@ The next module (analyzer / AI summary) will read that JSON file.
 Run it:
     python src/collector.py
 """
-from datetime import datetime
 import csv
 import json
 from datetime import datetime

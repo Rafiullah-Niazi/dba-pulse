@@ -1,4 +1,4 @@
-# DBA-Pulse
+#DBA-Pulse
 
 Automated daily database health report with an AI-written summary.
 
@@ -6,7 +6,7 @@ DBA-Pulse reads database health data (backup, tablespace, sessions and error log
 
 Built as part of the UNAI TECH Virtual Internship 2026 (AI & Automation).
 
-## Current Status (Phase 1, Day 10)
+## Current Status (Phase 1, Day 13)
 
 | Step | Module | Board tasks | Status |
 |------|--------|-------------|--------|
@@ -16,11 +16,12 @@ Built as part of the UNAI TECH Virtual Internship 2026 (AI & Automation).
 | 4 | `report_generator.py` (HTML report) and tests | T10 (first version) | Done (Day 8) |
 | 5 | `database.py` (SQLite, CRUD) and tests | T7 (storage) | Done (Day 9) |
 | 6 | `api.py` (FastAPI backend) and tests | n/a | Done (Day 10) |
-| 7 | `ai_summary.py` | T8, T9 | Planned |
-| 8 | `charts.py`, 7-day trend and final report template | T11 | Planned |
-| 9 | PDF export | T12 | Planned |
+| 7 | `frontend/index.html` (web dashboard) | n/a | Done (Day 11), improved (Day 13) |
+| 8 | `ai_summary.py` | T8, T9 | Planned |
+| 9 | `charts.py`, 7-day trend and final report template | T11 | Planned |
+| 10 | PDF export | T12 | Planned |
 
-**What works today:** the collector, analyzer and report generator are connected by `main.py`. Each run is also saved in SQLite (`data/dba_pulse.db`), and a FastAPI backend lets you list, create, update and delete runs. All 37 automated tests pass.
+**What works today:** the collector, analyzer and report generator are connected by `main.py`. Each run is also saved in SQLite (`data/dba_pulse.db`), a FastAPI backend lets you list, create, update and delete runs, and a web dashboard shows and manages the runs in the browser. All 38 automated tests pass, and the 20 functional test cases (`day12_checks.py`) pass 20 of 20.
 
 **Not built yet:** AI summary, charts and 7-day trend, PDF export.
 
@@ -30,22 +31,23 @@ Built as part of the UNAI TECH Virtual Internship 2026 (AI & Automation).
 
 ```mermaid
 flowchart LR
-&#x20;   A["data/*.csv"] --> B[collector.py]
-&#x20;   B --> C[analyzer.py]
-&#x20;   CFG[config.yaml] --> C
-&#x20;   C --> DB[(database.py - SQLite)]
-&#x20;   C --> E[ai_summary.py]
-&#x20;   KEY[".env API key"] --> E
-&#x20;   DB --> F[charts.py]
-&#x20;   C --> G[report_generator.py]
-&#x20;   E --> G
-&#x20;   F --> G
-&#x20;   G --> H["HTML + PDF report"]
-&#x20;   API[api.py - FastAPI] <--> DB
-&#x20;   M[main.py] -.runs each step.-> B
+    A["data/*.csv"] --> B[collector.py]
+    B --> C[analyzer.py]
+    CFG[config.yaml] --> C
+    C --> DB[(database.py - SQLite)]
+    C --> E[ai_summary.py]
+    KEY[".env API key"] --> E
+    DB --> F[charts.py]
+    C --> G[report_generator.py]
+    E --> G
+    F --> G
+    G --> H["HTML + PDF report"]
+    API[api.py - FastAPI] <--> DB
+    UI[frontend/index.html - dashboard] <--> API
+    M[main.py] -.runs each step.-> B
 ```
 
-`main.py` calls each module in order. Each step saves its result as a JSON file that the next step reads, and the analysis is also stored in SQLite. The FastAPI backend reads and writes the same database through `database.py`. Only `ai_summary.py` will talk to the internet, and if the AI call fails a fallback text will be used so the report is still produced.
+`main.py` calls each module in order. Each step saves its result as a JSON file that the next step reads, and the analysis is also stored in SQLite. The FastAPI backend reads and writes the same database through `database.py`, and the dashboard talks to the backend with `fetch()`. Only `ai_summary.py` will talk to the internet, and if the AI call fails a fallback text will be used so the report is still produced.
 
 ## Requirements and Planning
 
@@ -67,6 +69,7 @@ Full requirements, feature and module breakdown, priorities and task list: [docs
 | Report generator | `src/report_generator.py` | Reads `data/analysis.json`, validates it and builds `data/report.html` with a status, severity cards and a sorted findings table |
 | Database | `src/database.py` | Stores each analysis run and its findings in SQLite (create, read, update, delete) |
 | API | `src/api.py` | FastAPI backend: REST endpoints for runs and findings, input validation and error codes |
+| Dashboard | `frontend/index.html` | Web page that lists runs, shows findings, creates and deletes runs |
 | AI summary | `src/ai_summary.py` | Calls the Gemini API for a short summary, with fallback text (planned) |
 | Chart generator | `src/charts.py` | Draws the storage chart with matplotlib (planned) |
 
@@ -80,7 +83,11 @@ dba-pulse/
 ├── docs/
 │   ├── architecture.png     architecture diagram
 │   ├── database.md          database schema and operations
-│   └── api.md               API endpoints
+│   ├── api.md               API endpoints
+│   ├── testing/             Day 12 test report and results
+│   └── day13/               Day 13 before/after screenshots
+├── frontend/
+│   └── index.html           web dashboard
 ├── scripts/
 │   ├── make_sample_data.py  creates the sample data
 │   └── db_demo.py           CRUD demonstration
@@ -100,6 +107,7 @@ dba-pulse/
 │   └── test_api.py
 ├── .env.example
 ├── .gitignore
+├── day12_checks.py          20 functional test cases against the live API
 ├── main.py
 ├── README.md
 └── requirements.txt
@@ -111,7 +119,7 @@ dba-pulse/
 git clone https://github.com/Rafiullah-Niazi/dba-pulse.git
 cd dba-pulse
 python -m venv venv
-venvScriptsActivate.ps1
+venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python scripts/make_sample_data.py
 ```
@@ -121,28 +129,38 @@ Run the commands from the project root. To use the AI summary later, copy `.env.
 ## How to run
 
 1. Activate the virtual environment:
-&#x20;  ```
-&#x20;  venvScriptsactivate
-&#x20;  ```
+   ```
+   venv\Scripts\activate
+   ```
 2. Run the full pipeline (collector, analyzer, database, report):
-&#x20;  ```
-&#x20;  python main.py
-&#x20;  ```
+   ```
+   python main.py
+   ```
 3. Open `data/report.html` in your browser to see the report.
 4. Run only the report generator (after the analyzer has run):
-&#x20;  ```
-&#x20;  python src/report_generator.py
-&#x20;  ```
-5. Run the tests:
-&#x20;  ```
-&#x20;  python -m unittest discover -s tests -p "test_*.py" -v
-&#x20;  ```
+   ```
+   python src/report_generator.py
+   ```
+5. Start the backend and the dashboard:
+   ```
+   python -m uvicorn src.api:app --reload
+   ```
+   Then open `http://127.0.0.1:8000/app/` (dashboard) or `http://127.0.0.1:8000/docs` (Swagger).
+6. Run the tests:
+   ```
+   python -m unittest discover -s tests -p "test_*.py" -v
+   ```
+7. Run the 20 functional test cases (the server must be running):
+   ```
+   python day12_checks.py
+   ```
 
 ## Database
 
 DBA-Pulse stores each analysis run in SQLite (`data/dba_pulse.db`) using
 `src/database.py` (tables: `runs`, `findings`; full CRUD). The database is
-filled automatically by `python main.py`.
+filled automatically by `python main.py`. An index on `findings(run_id)`
+keeps lookups fast.
 
 - Schema and operations: [docs/database.md](docs/database.md)
 - Demo of Create/Read/Update/Delete: `python scripts/db_demo.py`
@@ -173,6 +191,40 @@ Open `http://127.0.0.1:8000/docs` for the interactive Swagger page.
 
 Full details, examples and error codes: [docs/api.md](docs/api.md)
 
+## Dashboard
+
+The dashboard (`frontend/index.html`) is served by FastAPI at `http://127.0.0.1:8000/app/`. It lists the runs, shows the findings of a run, creates new runs and deletes runs, with loading, empty and error messages.
+
+## Day 13: UI/UX improvements and optimization
+
+The dashboard was improved without changing the project requirements or the API.
+
+**UI/UX**
+- Header with navigation, consistent colours and spacing, content in cards
+- Coloured status and severity badges (OK/LOW green, WARNING/MEDIUM orange, CRITICAL/HIGH red)
+- Responsive layout: tables scroll inside their card on small screens, and the form and buttons adapt on mobile
+- Clearer buttons ("View findings", "Delete run", "Save run"), a red style for delete and a message box that stays visible
+
+**Optimization and quality**
+- Findings are cached in the browser, so a second "View findings" click sends no request
+- Deleting a run removes its row without reloading the table
+- Index `idx_findings_run_id` on `findings(run_id)` in `src/database.py`
+- BUG-1 fixed: a message with only spaces is rejected with 422 (new unit test added)
+
+**Testing:** 38 automated tests pass, and the 20 functional test cases pass 20 of 20.
+
+### Before and after screenshots
+
+| Screen | Before | After |
+|--------|--------|-------|
+| Desktop | ![before desktop](docs/day13/before-desktop.png) | ![after desktop](docs/day13/after-desktop.png) |
+| Laptop | ![before laptop](docs/day13/before-laptop.png) | ![after laptop](docs/day13/after-laptop.png) |
+| Tablet | ![before tablet](docs/day13/before-tablet.png) | ![after tablet](docs/day13/after-tablet.png) |
+| Mobile | ![before mobile](docs/day13/before-mobile.png) | ![after mobile](docs/day13/after-mobile.png) |
+| Mobile form | ![before mobile form](docs/day13/before-mobile-form.png) | ![after mobile form](docs/day13/after-mobile-form.png) |
+
+Test evidence: `docs/day13/tests-38-ok.png`
+
 ## Progress log
 
 - Day 5: Data Collector done
@@ -180,6 +232,9 @@ Full details, examples and error codes: [docs/api.md](docs/api.md)
 - Day 8: Report Generator done (HTML report) and connected to the pipeline
 - Day 9: SQLite database layer added (`database.py`, CRUD, tests)
 - Day 10: FastAPI backend added (`api.py`, 8 endpoints, 7 API tests)
+- Day 11: Web dashboard added and connected to the backend (`frontend/index.html`)
+- Day 12: 20 functional test cases run (19 passed, 1 bug found: whitespace-only message)
+- Day 13: BUG-1 fixed (20 of 20), dashboard UI/UX and responsive improvements, database index, 38 tests pass
 - Next: AI summary with the Gemini API
 
 ## Tools
@@ -188,4 +243,4 @@ Python, SQLite, FastAPI, Gemini API (free tier), Jinja2, matplotlib, ReportLab. 
 
 ## Author
 
-Rafiullah Niazi, Kabul  Afghanistan                                                                                                                                                                                          
+Rafiullah Niazi, Kabul, Afghanistan
