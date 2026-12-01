@@ -78,6 +78,7 @@ def main():
         raise SystemExit("data/analysis.json not found. Run python main.py first.")
     analysis = json.loads(ANALYSIS_PATH.read_text(encoding="utf-8"))
     result = summarize(analysis)
+    result["analyzed_at"] = analysis.get("analyzed_at")  # lets the report check the summary matches
     SUMMARY_PATH.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print("Source :", result["source"])
     if result["error"]:

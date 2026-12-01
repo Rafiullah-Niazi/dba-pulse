@@ -33,6 +33,22 @@ def load_analysis(path):
     return data
 
 
+def load_summary(path, analyzed_at):
+    """Return the AI summary if the file exists and belongs to this analysis, otherwise None."""
+    if not analyzed_at or not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            summary = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return None
+    if not isinstance(summary, dict) or not summary.get("summary"):
+        return None
+    if summary.get("analyzed_at") != analyzed_at:
+        return None  # an old summary from a previous run
+    return summary
+
+
 def sort_findings(findings):
     """Most severe findings first."""
     def rank(f):
@@ -53,6 +69,19 @@ def build_summary_cards(data):
     return cards
 
 
+def build_summary_box(summary):
+    """Box with the plain-English summary (empty text if there is no summary)."""
+    if not summary:
+        return ""
+    label = "AI summary (Gemini)" if summary.get("source") == "gemini" else "Summary (automatic text)"
+    return (
+        "<div class='summary'>"
+        f"<h2>{escape(label)}</h2>"
+        f"<p>{escape(str(summary['summary']))}</p>"
+        "</div>"
+    )
+
+
 def build_rows(findings):
     if not findings:
         return "<tr><td colspan='3'>No findings. Database looks healthy.</td></tr>"
@@ -70,7 +99,7 @@ def build_rows(findings):
     return rows
 
 
-def build_html(data):
+def build_html(data, summary=None):
     status = str(data.get("overall_status", "UNKNOWN")).upper()
     status_color = COLORS.get(status, "#7f8c8d")
     return f"""<!DOCTYPE html>
@@ -86,6 +115,9 @@ def build_html(data):
   .cards {{ display: flex; gap: 15px; margin-bottom: 25px; }}
   .card {{ flex: 1; background: #f4f6f7; padding: 15px; text-align: center; border-radius: 6px; }}
   .num {{ font-size: 28px; font-weight: bold; }}
+  .summary {{ background: #eef5fb; border-left: 5px solid #2c3e50; padding: 12px 16px; margin-bottom: 25px; border-radius: 4px; }}
+  .summary h2 {{ margin: 0 0 6px; font-size: 16px; }}
+  .summary p {{ margin: 0; line-height: 1.5; }}
   table {{ border-collapse: collapse; width: 100%; }}
   th, td {{ border: 1px solid #ccc; padding: 8px; text-align: left; }}
   th {{ background: #2c3e50; color: #fff; }}
@@ -97,6 +129,7 @@ def build_html(data):
  | Analyzed: {escape(str(data.get('analyzed_at', 'N/A')))}</p>
 <div class="status">Overall status: {escape(status)}</div>
 <div class="cards">{build_summary_cards(data)}</div>
+{build_summary_box(summary)}
 <table>
 <tr><th>Severity</th><th>Area</th><th>Finding</th></tr>
 {build_rows(data['findings'])}
@@ -106,9 +139,11 @@ def build_html(data):
 
 
 def generate_report(analysis_path="data/analysis.json",
-                    output_path="data/report.html"):
+                    output_path="data/report.html",
+                    summary_path="data/summary.json"):
     data = load_analysis(analysis_path)
-    html = build_html(data)
+    summary = load_summary(summary_path, data.get("analyzed_at"))
+    html = build_html(data, summary)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(html)
     return output_path
@@ -122,3 +157,6 @@ if __name__ == "__main__":
         print(f"ERROR: {e}")
         sys.exit(1)
 
+
+
+        
