@@ -5,4 +5,5 @@ venv/
 data/analysis.json
 data/collected_data.json
 data/report.html
-
+.env
+data/summary.json
