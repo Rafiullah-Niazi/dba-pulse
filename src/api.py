@@ -14,10 +14,12 @@ REPORT_PATH = Path(__file__).resolve().parent.parent / "data" / "report.html"
 app = FastAPI(
     title="DBA-Pulse API",
     description="REST API for DBA-Pulse analysis runs and findings.",
-    version="1.0",
+    version="1.1",
 )
 
-Status = Literal["OK", "WARNING", "CRITICAL"]
+# The analyzer sets the overall status to its worst severity (or OK), so the API accepts the same names.
+# WARNING is the older Day 10 name and is still accepted so existing clients keep working.
+Status = Literal["OK", "LOW", "MEDIUM", "HIGH", "CRITICAL", "WARNING"]
 Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 
 

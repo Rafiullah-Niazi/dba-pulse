@@ -1,5 +1,6 @@
 """DBA-Pulse - runs the full pipeline: Collector -> Analyzer -> Database -> AI summary -> Report."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,8 +35,10 @@ if __name__ == "__main__":
 
     save_to_database()
 
-    # The AI summary is optional: if it fails, the report is still built without it.
-    if run("ai_summary.py") != 0:
+    # The AI summary is optional. Tests set DBA_PULSE_SKIP_AI=1 so they never call the Gemini API.
+    if os.getenv("DBA_PULSE_SKIP_AI") == "1":
+        print("\n>>> AI summary skipped (DBA_PULSE_SKIP_AI=1)")
+    elif run("ai_summary.py") != 0:
         print("AI summary skipped (the report will have no summary).")
 
     if run("report_generator.py") != 0:
@@ -44,6 +47,3 @@ if __name__ == "__main__":
 
     print("\nPipeline finished: data/collected_data.json -> data/analysis.json "
           "-> data/dba_pulse.db -> data/summary.json -> data/report.html")
-
-
-    

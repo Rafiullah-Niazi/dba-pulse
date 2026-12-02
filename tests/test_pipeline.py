@@ -1,4 +1,6 @@
 import json
+import os
+os.environ["DBA_PULSE_SKIP_AI"] = "1"   # tests must not call the Gemini API
 import subprocess
 import sys
 import unittest

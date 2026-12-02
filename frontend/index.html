@@ -1,231 +1,625 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>DBA-Pulse Dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 12h4l2-6 4 12 2-6h6' fill='none' stroke='%232563eb' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+/* Apply the saved theme before the page is drawn, so there is no flash of the wrong theme. */
+(function () {
+  try {
+    var t = localStorage.getItem("dbp-theme");
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+})();
+</script>
 <style>
-/* ---------- Design tokens: one place for colours and spacing ---------- */
+/* ---------- Design tokens: colours, radius, shadows (light and dark) ---------- */
 :root{
-  --bg:#f3f5f8; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb;
-  --dark:#1e3a5f; --primary:#2563eb;
-  --ok:#16a34a; --warn:#d97706; --crit:#dc2626;
-  --radius:8px; --gap:16px;
+  --bg:#f3f6fb; --surface:#ffffff; --surface-2:#f7f9fc; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --brand:#2563eb; --brand-dark:#1e3a8a; --brand-soft:#e8efff;
+  --ok:#16a34a; --low:#16a34a; --med:#d97706; --high:#ea580c; --crit:#dc2626;
+  --radius:16px; --radius-sm:10px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 10px 30px rgba(15,23,42,.07);
+  --font:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#0a1020; --surface:#111a2e; --surface-2:#0e1627; --text:#e6ebf5; --muted:#94a3b8; --line:#22304a;
+  --brand:#60a5fa; --brand-dark:#0b1b46; --brand-soft:#15264d;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.5;
+  -webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom,0)}
+a{color:var(--brand);text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:2px;border-radius:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* ---------- Header / navigation ---------- */
-.topbar{background:var(--dark);color:#fff;padding:12px var(--gap);display:flex;
-  justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-.topbar h1{margin:0;font-size:1.3rem}
-.topbar nav a{color:#fff;text-decoration:none;margin-left:16px;opacity:.9}
-.topbar nav a:hover{opacity:1;text-decoration:underline}
+/* ---------- Top navigation ---------- */
+.nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--surface) 88%,transparent);
+  backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0)}
+.nav-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;color:var(--text);letter-spacing:-.01em}
+.brand svg{width:30px;height:30px;padding:5px;border-radius:9px;background:linear-gradient(135deg,var(--brand-dark),var(--brand));
+  stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.links{display:flex;gap:4px;margin-left:8px;flex:1}
+.links a{color:var(--muted);font-weight:600;font-size:.92rem;padding:7px 12px;border-radius:999px}
+.links a:hover{background:var(--brand-soft);color:var(--brand)}
+.nav-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;font-weight:600;color:var(--muted);
+  border:1px solid var(--line);padding:5px 11px;border-radius:999px;background:var(--surface)}
+.dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+.chip.on .dot{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}
+.chip.off .dot{background:var(--crit);box-shadow:0 0 0 4px color-mix(in srgb,var(--crit) 22%,transparent)}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--surface);cursor:pointer;
+  display:grid;place-items:center;color:var(--muted)}
+.icon-btn:hover{color:var(--brand);border-color:var(--brand)}
+.icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[data-theme="dark"] .i-moon{display:none}
+[data-theme="light"] .i-sun{display:none}
 
-/* ---------- Layout ---------- */
-.container{max-width:1000px;margin:0 auto;padding:var(--gap)}
-.subtitle{color:var(--muted);margin:0 0 var(--gap)}
-.card{background:var(--card);border-radius:var(--radius);padding:var(--gap);
-  margin-bottom:var(--gap);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.card h2{margin:0 0 12px;font-size:1.15rem}
-.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* ---------- Hero ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 40px}
+.hero{margin-top:22px;border-radius:22px;padding:34px 34px 74px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(1200px 400px at 90% -20%,rgba(125,211,252,.45),transparent 60%),
+             linear-gradient(135deg,#0f2a6b 0%,#1d4ed8 55%,#2563eb 100%);box-shadow:var(--shadow)}
+.hero::after{content:"";position:absolute;inset:auto -40px -60px auto;width:300px;height:300px;border-radius:50%;
+  background:rgba(255,255,255,.07)}
+.hero h1{margin:0 0 6px;font-size:clamp(1.5rem,3.2vw,2.15rem);letter-spacing:-.02em;line-height:1.15}
+.hero p{margin:0;max-width:640px;color:rgba(255,255,255,.85)}
+.hero-actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap}
 
-/* ---------- Message box (sticky so it is always visible) ---------- */
-#msg{display:none;position:sticky;top:8px;z-index:10;padding:10px 12px;
-  border-radius:var(--radius);margin-bottom:var(--gap);box-shadow:0 2px 6px rgba(0,0,0,.15)}
-.err{background:#fee2e2;color:#991b1b}
-.ok{background:#dcfce7;color:#166534}
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;cursor:pointer;
+  background:var(--brand);color:#fff;font-weight:700;font-size:.9rem;padding:10px 16px;border-radius:12px;
+  transition:transform .12s ease,box-shadow .12s ease,filter .12s ease;white-space:nowrap}
+[data-theme="dark"] .btn{color:#06122b}
+.btn:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 6px 16px rgba(37,99,235,.28)}
+.btn:active{transform:none}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:transparent;color:var(--text);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--brand);color:var(--brand);box-shadow:none}
+.hero .btn.ghost{color:#fff;border-color:rgba(255,255,255,.4)}
+.hero .btn.ghost:hover{background:rgba(255,255,255,.12);color:#fff;border-color:#fff}
+.btn.danger{background:var(--crit);color:#fff}
+.btn.danger.soft{background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--crit);border-color:color-mix(in srgb,var(--crit) 30%,transparent)}
+.btn.danger.soft:hover{background:var(--crit);color:#fff;box-shadow:none}
+.btn.sm{padding:7px 11px;font-size:.82rem;border-radius:10px}
+.btn.loading::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;
+  animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
-/* ---------- Tables (scroll sideways on small screens) ---------- */
+/* ---------- KPI cards ---------- */
+.kpis{margin-top:-46px;position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.kpi-label{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.kpi-val{font-size:1.9rem;font-weight:800;letter-spacing:-.02em;line-height:1.25;margin-top:4px;min-height:2.4rem;display:flex;align-items:center}
+.kpi-val.small{font-size:1.15rem;line-height:1.3}
+.kpi-sub{font-size:.82rem;color:var(--muted)}
+
+/* ---------- Cards ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-top:20px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card h2{margin:0;font-size:1.1rem;letter-spacing:-.01em}
+.card .hint{margin:2px 0 0;color:var(--muted);font-size:.85rem}
+
+/* ---------- Severity mix ---------- */
+.mix-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.mix-bar span{display:block;height:100%;transition:width .5s ease}
+.mix-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:.88rem;color:var(--muted)}
+.mix-legend b{color:var(--text)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+
+/* ---------- Toolbar, tables ---------- */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.field{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 12px;min-width:0}
+.field:focus{outline:3px solid color-mix(in srgb,var(--brand) 40%,transparent);border-color:var(--brand)}
 .table-wrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%}
-th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
-th{background:var(--dark);color:#fff;white-space:nowrap}
-tbody tr:hover td{background:#f9fafb}
-.actions{white-space:nowrap}
-.muted{color:var(--muted)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0}
+.tbl th{background:var(--surface-2);color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;
+  text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th:first-child{border-top-left-radius:12px}.tbl th:last-child{border-top-right-radius:12px}
+.tbl td{padding:14px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tbody tr{transition:background .12s ease;animation:rise .35s ease both}
+.tbl tbody tr:hover{background:var(--surface-2)}
+.tbl .actions{white-space:nowrap;text-align:right}
+.tbl .actions .btn{margin-left:6px}
+.mono{font-variant-numeric:tabular-nums;font-weight:700}
+.sub{font-size:.8rem;color:var(--muted)}
+.count{display:inline-block;min-width:30px;text-align:center;font-weight:700;padding:3px 10px;border-radius:999px;
+  background:var(--brand-soft);color:var(--brand)}
+.muted-cell{text-align:center;color:var(--muted);padding:32px 14px!important}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-/* ---------- Status and severity badges ---------- */
-.badge{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;
-  font-size:.8rem;font-weight:bold}
-.badge.OK,.badge.LOW{background:var(--ok)}
-.badge.WARNING,.badge.MEDIUM{background:var(--warn)}
-.badge.CRITICAL,.badge.HIGH{background:var(--crit)}
+/* ---------- Badges ---------- */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:.76rem;font-weight:800;
+  letter-spacing:.04em;background:color-mix(in srgb,#64748b 16%,transparent);color:#475569}
+[data-theme="dark"] .badge{color:#cbd5e1}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.b-OK,.b-LOW{background:color-mix(in srgb,var(--ok) 15%,transparent);color:#15803d}
+.b-WARNING,.b-MEDIUM{background:color-mix(in srgb,var(--med) 17%,transparent);color:#b45309}
+.b-HIGH{background:color-mix(in srgb,var(--high) 16%,transparent);color:#c2410c}
+.b-CRITICAL{background:color-mix(in srgb,var(--crit) 15%,transparent);color:#b91c1c}
+[data-theme="dark"] .b-OK,[data-theme="dark"] .b-LOW{color:#4ade80}
+[data-theme="dark"] .b-WARNING,[data-theme="dark"] .b-MEDIUM{color:#fbbf24}
+[data-theme="dark"] .b-HIGH{color:#fb923c}
+[data-theme="dark"] .b-CRITICAL{color:#f87171}
 
-/* ---------- Forms and buttons ---------- */
-label{display:block;margin-top:12px;font-weight:600;font-size:.9rem}
-input,select{width:100%;padding:10px;margin-top:4px;border:1px solid #d1d5db;
-  border-radius:var(--radius);font-size:1rem;background:#fff}
-input:focus,select:focus{outline:2px solid var(--primary);border-color:var(--primary)}
-.hint{font-weight:normal;color:var(--muted);font-size:.8rem}
-button{padding:8px 14px;border:0;border-radius:var(--radius);background:var(--primary);
-  color:#fff;cursor:pointer;font-size:.9rem}
-button:hover{filter:brightness(1.1)}
-button:disabled{opacity:.5;cursor:not-allowed}
-button.secondary{background:#e5e7eb;color:var(--text)}
-button.danger{background:var(--crit)}
-#submit{margin-top:16px}
+/* ---------- Skeleton loading ---------- */
+.sk{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--surface-2),var(--line));
+  background-size:200% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
 
-/* ---------- Mobile adjustments ---------- */
-@media (max-width:600px){
-  .container{padding:8px}
-  th,td{padding:8px;font-size:.9rem}
-  #submit{width:100%;padding:12px}
-  .topbar nav a:first-child{margin-left:0}
+/* ---------- Form ---------- */
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.form-grid .full{grid-column:1/-1}
+label{display:block;font-weight:700;font-size:.85rem;margin-bottom:6px}
+label .req{color:var(--muted);font-weight:500}
+.form-grid .field{width:100%}
+.form-actions{margin-top:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.form-note{color:var(--muted);font-size:.85rem}
+
+/* ---------- Dialogs ---------- */
+dialog{border:1px solid var(--line);border-radius:20px;padding:0;background:var(--surface);color:var(--text);
+  width:min(720px,calc(100vw - 28px));box-shadow:0 30px 80px rgba(2,6,23,.35)}
+dialog::backdrop{background:rgba(2,6,23,.55);backdrop-filter:blur(3px)}
+dialog[open]{animation:pop .2s ease}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.dlg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 22px 12px}
+.dlg-head h3{margin:0;font-size:1.1rem}
+.dlg-body{padding:0 22px 8px;max-height:min(60vh,520px);overflow:auto}
+.dlg-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px 20px;flex-wrap:wrap}
+dialog.narrow{width:min(440px,calc(100vw - 28px))}
+
+/* ---------- Toasts ---------- */
+.toasts{position:fixed;top:78px;right:16px;z-index:60;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 32px))}
+.toast{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--ok);
+  border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);animation:pop .2s ease;font-size:.92rem}
+.toast.err{border-left-color:var(--crit)}
+.toast p{margin:0;flex:1}
+.toast button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:1.1rem;line-height:1;padding:0 2px}
+
+/* ---------- Footer ---------- */
+.foot{margin-top:34px;text-align:center;color:var(--muted);font-size:.85rem}
+.foot a{font-weight:600}
+
+/* ---------- Responsive ---------- */
+@media (max-width:980px){.kpis{grid-template-columns:repeat(2,1fr)}.links{display:none}}
+@media (max-width:760px){
+  .nav-in{padding:10px 14px}.wrap{padding:0 14px 32px}
+  .hero{padding:26px 20px 70px;border-radius:18px}
+  .kpis{gap:12px}.kpi{padding:14px 16px}.kpi-val{font-size:1.5rem}
+  .card{padding:16px}
+  .form-grid{grid-template-columns:1fr}
+  .toolbar{width:100%}.toolbar .field{flex:1 1 140px}
+  .chip .txt{display:none}
+  .tbl thead{display:none}
+  .tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
+  .tbl tr{border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:8px 14px;background:var(--surface-2)}
+  .tbl td{border:0;padding:7px 0;display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:right}
+  .tbl td::before{content:attr(data-label);color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.07em;text-align:left}
+  .tbl td.actions{flex-wrap:wrap;justify-content:flex-start;padding-top:12px}
+  .tbl td.actions::before{display:none}
+  .tbl .actions .btn{margin:0 6px 6px 0}
+  .tbl td.muted-cell{display:block;text-align:center}.tbl td.muted-cell::before{display:none}
+  .toasts{top:68px;right:10px}
 }
-</style></head><body>
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<noscript><p style="padding:20px">DBA-Pulse needs JavaScript to load the dashboard.</p></noscript>
 
-<header class="topbar">
-  <h1>DBA-Pulse Dashboard</h1>
-  <nav><a href="#runs-card">Runs</a><a href="#create-card">New run</a></nav>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="DBA-Pulse home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+      <span>DBA-Pulse</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#overview">Overview</a><a href="#runs">Runs</a><a href="#create">New run</a>
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+    </nav>
+    <div class="nav-actions">
+      <span id="apiState" class="chip" role="status"><span class="dot"></span><span class="txt" id="apiText">Checking API...</span></span>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch light or dark theme" title="Switch theme">
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </div>
 </header>
 
-<div class="container">
-<p class="subtitle">Frontend connected to the FastAPI backend and SQLite database.</p>
-<div id="msg" role="status" aria-live="polite"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
 
-<div class="card" id="runs-card">
-  <div class="card-head"><h2>Analysis runs</h2>
-    <button id="refresh" class="secondary">Refresh</button></div>
-  <p id="loading" class="muted" style="display:none">Loading runs...</p>
-  <p id="empty" class="muted" style="display:none">No runs found yet. Create the first run below.</p>
-  <div class="table-wrap">
-    <table id="runs" style="display:none"><thead><tr><th>ID</th><th>Run time</th><th>Status</th>
-    <th>Findings</th><th>Actions</th></tr></thead><tbody></tbody></table>
+<main class="wrap" id="top">
+  <section class="hero" id="overview">
+    <h1>Database health overview</h1>
+    <p>Results of the DBA-Pulse pipeline, stored in SQLite and served by the FastAPI backend. Review runs, inspect findings and keep a history of every check.</p>
+    <div class="hero-actions">
+      <a class="btn ghost" href="/report" target="_blank" rel="noopener">Open latest report</a>
+      <a class="btn ghost" href="#create">Add a run</a>
+    </div>
+  </section>
+
+  <section class="kpis" aria-label="Key figures">
+    <div class="kpi"><div class="kpi-label">Recent runs</div><div class="kpi-val" id="kRuns">-</div><div class="kpi-sub">Latest 20 shown</div></div>
+    <div class="kpi"><div class="kpi-label">Latest status</div><div class="kpi-val" id="kStatus">-</div><div class="kpi-sub" id="kStatusSub">&nbsp;</div></div>
+    <div class="kpi"><div class="kpi-label">Findings (latest run)</div><div class="kpi-val" id="kFindings">-</div><div class="kpi-sub">Issues found by the rules</div></div>
+    <div class="kpi"><div class="kpi-label">Last run</div><div class="kpi-val small" id="kTime">-</div><div class="kpi-sub" id="kAgo">&nbsp;</div></div>
+  </section>
+
+  <section class="card" aria-labelledby="mixTitle">
+    <div class="card-head">
+      <div><h2 id="mixTitle">Severity mix of the latest run</h2><p class="hint">Share of findings by severity</p></div>
+    </div>
+    <div class="mix-bar" id="mixBar" aria-hidden="true"></div>
+    <div class="mix-legend" id="mixLegend">Loading...</div>
+  </section>
+
+  <section class="card" id="runs" aria-labelledby="runsTitle">
+    <div class="card-head">
+      <div><h2 id="runsTitle">Analysis runs</h2><p class="hint">Every pipeline run is stored with its findings</p></div>
+      <div class="toolbar">
+        <label class="sr-only" for="search">Search runs</label>
+        <input id="search" class="field" type="search" placeholder="Search by id, date or status">
+        <label class="sr-only" for="statusFilter">Filter by status</label>
+        <select id="statusFilter" class="field">
+          <option value="ALL">All statuses</option><option>OK</option><option>LOW</option><option>MEDIUM</option>
+          <option>HIGH</option><option>CRITICAL</option>
+        </select>
+        <button id="refresh" class="btn ghost" type="button">Refresh</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="tbl" id="runsTable">
+        <thead><tr><th>ID</th><th>Run time</th><th>Status</th><th>Findings</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="runsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="create" aria-labelledby="createTitle">
+    <div class="card-head">
+      <div><h2 id="createTitle">Create a new run</h2><p class="hint">Add a run with one finding. Runs from the pipeline are created by <code>python main.py</code>.</p></div>
+    </div>
+    <form id="runForm" novalidate>
+      <div class="form-grid">
+        <div>
+          <label for="status">Overall status</label>
+          <select id="status" class="field">
+            <option>OK</option><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option>
+          </select>
+        </div>
+        <div>
+          <label for="sev">Severity</label>
+          <select id="sev" class="field">
+            <option>LOW</option><option selected>MEDIUM</option><option>HIGH</option><option>CRITICAL</option>
+          </select>
+        </div>
+        <div>
+          <label for="area">Finding area <span class="req">(required)</span></label>
+          <input id="area" class="field" placeholder="e.g. Tablespace" autocomplete="off">
+        </div>
+        <div>
+          <label for="message">Message <span class="req">(required)</span></label>
+          <input id="message" class="field" placeholder="e.g. USERS_DATA is 91% full" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-actions">
+        <button id="submit" class="btn" type="submit">Save run</button>
+        <span class="form-note">The server checks every field again before saving.</span>
+      </div>
+    </form>
+  </section>
+
+  <p class="foot">DBA-Pulse | UNAI TECH Virtual Internship 2026 | <a href="/docs" target="_blank" rel="noopener">API documentation</a> | <a href="https://github.com/Rafiullah-Niazi/dba-pulse" target="_blank" rel="noopener">GitHub</a></p>
+</main>
+
+<!-- Findings dialog -->
+<dialog id="findingsDlg" aria-labelledby="fdTitle">
+  <div class="dlg-head">
+    <div><h3 id="fdTitle">Findings</h3><div id="fdSub" class="sub"></div></div>
+    <button class="icon-btn" type="button" data-close="findingsDlg" aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-</div>
-
-<div class="card" id="detail" style="display:none">
-  <div class="card-head"><h2 id="dtitle"></h2>
-    <button id="closeDetail" class="secondary">Close</button></div>
-  <div class="table-wrap">
-    <table><thead><tr><th>Area</th><th>Severity</th><th>Message</th></tr></thead>
-    <tbody id="fbody"></tbody></table>
+  <div class="dlg-body">
+    <table class="tbl"><thead><tr><th>Severity</th><th>Area</th><th>Message</th></tr></thead><tbody id="fdBody"></tbody></table>
   </div>
-</div>
+  <div class="dlg-foot"><button class="btn ghost" type="button" data-close="findingsDlg">Close</button></div>
+</dialog>
 
-<div class="card" id="create-card"><h2>Create a new run</h2>
-  <label for="status">Overall status</label>
-  <select id="status"><option>OK</option><option>WARNING</option><option>CRITICAL</option></select>
-  <label for="area">Finding area <span class="hint">(required)</span></label>
-  <input id="area" placeholder="e.g. Tablespace">
-  <label for="sev">Severity</label>
-  <select id="sev"><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select>
-  <label for="message">Message <span class="hint">(required)</span></label>
-  <input id="message" placeholder="e.g. USERS_DATA is 91% full">
-  <button id="submit">Save run</button>
-</div>
-</div>
+<!-- Change status dialog -->
+<dialog id="statusDlg" class="narrow" aria-labelledby="stTitle">
+  <div class="dlg-head"><div><h3 id="stTitle">Change status</h3><div id="stSub" class="sub"></div></div></div>
+  <div class="dlg-body" style="padding-bottom:6px">
+    <label for="stSelect">New overall status</label>
+    <select id="stSelect" class="field" style="width:100%"></select>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" type="button" data-close="statusDlg">Cancel</button>
+    <button class="btn" type="button" id="stSave">Save status</button>
+  </div>
+</dialog>
+
+<!-- Delete dialog -->
+<dialog id="deleteDlg" class="narrow" aria-labelledby="delTitle">
+  <div class="dlg-head"><div><h3 id="delTitle">Delete run</h3></div></div>
+  <div class="dlg-body" style="padding-bottom:6px"><p id="delText" style="margin:0"></p></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" type="button" data-close="deleteDlg">Cancel</button>
+    <button class="btn danger" type="button" id="delConfirm">Delete run</button>
+  </div>
+</dialog>
 
 <script>
 const API = "";  // same origin as FastAPI; change to http://127.0.0.1:8000 if served elsewhere
 const $ = id => document.getElementById(id);
-const findingsCache = {};   // run id -> findings, so "View findings" does not call the API twice
-let msgTimer = null;
+const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+const STATUSES = ["OK", "LOW", "MEDIUM", "HIGH", "CRITICAL"];
+const SEV_COLOR = {CRITICAL: "var(--crit)", HIGH: "var(--high)", MEDIUM: "var(--med)", LOW: "var(--low)"};
 
-// Show a message box; success messages disappear after 5 seconds, errors stay.
-function show(text, ok){
-  const m = $("msg");
-  m.textContent = text; m.className = ok ? "ok" : "err"; m.style.display = "block";
-  clearTimeout(msgTimer);
-  if(ok) msgTimer = setTimeout(() => { m.style.display = "none"; }, 5000);
-}
+// All data kept in memory: runs from the API, findings cache and the run selected in a dialog.
+const state = {runs: [], cache: {}, statusId: null, deleteId: null};
 
+/* ---------- Helpers ---------- */
 // Escape text before inserting it into the page (blocks HTML injection).
-function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
 
 // Coloured badge for a status or severity value.
-function badge(v){ return `<span class="badge ${esc(v)}">${esc(v)}</span>`; }
+function badge(v) {
+  const cls = String(v || "").toUpperCase().replace(/[^A-Z]/g, "");
+  return `<span class="badge b-${cls}">${esc(v)}</span>`;
+}
+
+// Date as "30 Nov 2026, 15:28" plus a relative text such as "2 h ago".
+function fmtTime(s) {
+  const d = new Date(s);
+  if (isNaN(d)) return {text: s || "-", ago: ""};
+  const text = d.toLocaleString(undefined, {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"});
+  const min = Math.round((Date.now() - d.getTime()) / 60000);
+  let ago = "";
+  if (min >= 0) ago = min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 1440 ? Math.round(min / 60) + " h ago" : Math.round(min / 1440) + " d ago";
+  return {text, ago};
+}
+
+// Small message in the top right corner. Success messages close by themselves.
+function toast(text, type) {
+  const t = document.createElement("div");
+  t.className = "toast" + (type === "err" ? " err" : "");
+  t.innerHTML = `<p>${esc(text)}</p><button type="button" aria-label="Close message">&times;</button>`;
+  t.querySelector("button").onclick = () => t.remove();
+  $("toasts").appendChild(t);
+  setTimeout(() => t.remove(), type === "err" ? 8000 : 5000);
+}
+
+function setApi(online) {
+  $("apiState").className = "chip " + (online ? "on" : "off");
+  $("apiText").textContent = online ? "API online" : "API offline";
+}
 
 // One wrapper around fetch(): clear errors for network, 4xx and 422 problems.
-async function api(path, options){
+async function api(path, options) {
   let res;
   try { res = await fetch(API + path, options); }
-  catch(e){ throw new Error("Cannot reach the backend. Is the server running?"); }
+  catch (e) { setApi(false); throw new Error("Cannot reach the backend. Is the server running?"); }
+  setApi(true);
   let data = null;
-  try { data = await res.json(); } catch(e) {}
-  if(!res.ok){
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
     let d = data && data.detail;
-    if(Array.isArray(d)) d = d.map(x => x.msg).join("; ");
+    if (Array.isArray(d)) d = d.map(x => x.msg).join("; ");
     throw new Error(d || ("Request failed (" + res.status + ")"));
   }
   return data;
 }
 
-// Show the empty state when the table has no rows.
-function updateEmptyState(){
-  const rows = $("runs").querySelector("tbody").children.length;
-  $("empty").style.display = rows === 0 ? "block" : "none";
-  $("runs").style.display = rows === 0 ? "none" : "table";
+/* ---------- Rendering ---------- */
+function renderKpis() {
+  const last = state.runs[0];
+  $("kRuns").textContent = state.runs.length;
+  if (!last) {
+    $("kStatus").textContent = "-"; $("kStatusSub").innerHTML = "&nbsp;"; $("kFindings").textContent = "-";
+    $("kTime").textContent = "-"; $("kAgo").innerHTML = "&nbsp;"; return;
+  }
+  const t = fmtTime(last.run_time);
+  $("kStatus").innerHTML = badge(last.overall_status);
+  $("kStatusSub").textContent = "Run #" + last.id;
+  $("kFindings").textContent = last.finding_count;
+  $("kTime").textContent = t.text;
+  $("kAgo").textContent = t.ago || "\u00a0";
 }
 
-// Load the latest runs from the API and draw the table.
-async function loadRuns(){
-  const refresh = $("refresh");
-  refresh.disabled = true;                                  // avoid duplicate refresh requests
-  $("loading").style.display="block"; $("runs").style.display="none"; $("empty").style.display="none";
-  try{
-    const runs = await api("/runs?limit=20");
-    const tb = $("runs").querySelector("tbody"); tb.innerHTML="";
-    runs.forEach(r=>{
-      const tr=document.createElement("tr");
-      tr.innerHTML=`<td>${r.id}</td><td>${esc(r.run_time)}</td><td>${badge(r.overall_status)}</td>
-      <td>${r.finding_count}</td>
-      <td class="actions"><button data-v="${r.id}">View findings</button>
-      <button class="danger" data-d="${r.id}">Delete run</button></td>`;
-      tb.appendChild(tr);
-    });
-    updateEmptyState();
-  }catch(e){ show(e.message,false); }
-  finally{ $("loading").style.display="none"; refresh.disabled=false; }
+// Stacked bar with the number of findings per severity.
+function renderMix(findings) {
+  const counts = {}; SEVERITIES.forEach(s => counts[s] = 0);
+  findings.forEach(f => { const s = String(f.severity).toUpperCase(); if (s in counts) counts[s]++; });
+  const total = SEVERITIES.reduce((n, s) => n + counts[s], 0);
+  if (!total) {
+    $("mixBar").innerHTML = "";
+    $("mixLegend").textContent = "No findings in the latest run.";
+    return;
+  }
+  $("mixBar").innerHTML = SEVERITIES.filter(s => counts[s])
+    .map(s => `<span style="width:${(counts[s] / total * 100).toFixed(1)}%;background:${SEV_COLOR[s]}" title="${s}: ${counts[s]}"></span>`).join("");
+  $("mixLegend").innerHTML = SEVERITIES
+    .map(s => `<span><i class="sw" style="background:${SEV_COLOR[s]}"></i>${s} <b>${counts[s]}</b></span>`).join("");
+}
+
+async function loadMix() {
+  const last = state.runs[0];
+  if (!last) { renderMix([]); return; }
+  try {
+    if (!state.cache[last.id]) state.cache[last.id] = await api(`/runs/${last.id}/findings`);
+    renderMix(state.cache[last.id]);
+  } catch (e) { $("mixLegend").textContent = "Severity mix is not available."; }
+}
+
+function skeletonRows() {
+  const row = `<tr>${'<td><span class="sk"></span></td>'.repeat(5)}</tr>`;
+  $("runsBody").innerHTML = row.repeat(3);
+}
+
+function visibleRuns() {
+  const q = $("search").value.trim().toLowerCase();
+  const st = $("statusFilter").value;
+  return state.runs.filter(r => {
+    if (st !== "ALL" && String(r.overall_status).toUpperCase() !== st) return false;
+    if (!q) return true;
+    return [r.id, r.run_time, r.overall_status].join(" ").toLowerCase().includes(q);
+  });
+}
+
+function renderTable() {
+  const rows = visibleRuns();
+  if (!state.runs.length) {
+    $("runsBody").innerHTML = `<tr><td colspan="5" class="muted-cell"><b>No runs yet.</b><br>Run <code>python main.py</code> or create the first run below.</td></tr>`;
+    return;
+  }
+  if (!rows.length) {
+    $("runsBody").innerHTML = `<tr><td colspan="5" class="muted-cell">No runs match your search or filter.</td></tr>`;
+    return;
+  }
+  $("runsBody").innerHTML = rows.map((r, i) => {
+    const t = fmtTime(r.run_time);
+    return `<tr style="animation-delay:${Math.min(i, 8) * 30}ms">
+      <td data-label="ID"><span class="mono">#${esc(r.id)}</span></td>
+      <td data-label="Run time"><div>${esc(t.text)}</div><div class="sub">${esc(t.ago)}</div></td>
+      <td data-label="Status">${badge(r.overall_status)}</td>
+      <td data-label="Findings"><span class="count">${esc(r.finding_count)}</span></td>
+      <td class="actions">
+        <button class="btn sm" type="button" data-act="view" data-id="${esc(r.id)}">View findings</button>
+        <button class="btn sm ghost" type="button" data-act="status" data-id="${esc(r.id)}">Change status</button>
+        <button class="btn sm danger soft" type="button" data-act="delete" data-id="${esc(r.id)}">Delete run</button>
+      </td></tr>`;
+  }).join("");
+}
+
+/* ---------- Actions ---------- */
+// Load the latest runs from the API and draw the page.
+async function loadRuns() {
+  const btn = $("refresh");
+  btn.disabled = true; skeletonRows();
+  try {
+    state.runs = await api("/runs?limit=20");
+    renderKpis(); renderTable(); loadMix();
+  } catch (e) {
+    $("runsBody").innerHTML = `<tr><td colspan="5" class="muted-cell">Could not load the runs. ${esc(e.message)}</td></tr>`;
+    toast(e.message, "err");
+  } finally { btn.disabled = false; }
 }
 
 // Show the findings of one run (from the cache when already loaded).
-async function viewRun(id){
-  try{
-    if(!findingsCache[id]) findingsCache[id] = await api("/runs/"+id+"/findings");
-    const f = findingsCache[id];
-    $("dtitle").textContent="Findings of run "+id;
-    $("fbody").innerHTML = f.length
-      ? f.map(x=>`<tr><td>${esc(x.area || "-")}</td><td>${badge(x.severity)}</td><td>${esc(x.message)}</td></tr>`).join("")
-      : "<tr><td colspan=3>No findings for this run.</td></tr>";
-    $("detail").style.display="block";
-    $("detail").scrollIntoView({behavior:"smooth", block:"nearest"});
-  }catch(e){ show(e.message,false); }
+async function openFindings(id) {
+  try {
+    if (!state.cache[id]) state.cache[id] = await api(`/runs/${id}/findings`);
+    const f = state.cache[id].slice().sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
+    const run = state.runs.find(r => String(r.id) === String(id));
+    $("fdTitle").textContent = "Findings of run #" + id;
+    $("fdSub").innerHTML = run ? `${badge(run.overall_status)} <span>${esc(fmtTime(run.run_time).text)}</span>` : "";
+    $("fdBody").innerHTML = f.length
+      ? f.map(x => `<tr><td data-label="Severity">${badge(x.severity)}</td><td data-label="Area">${esc(x.area || "-")}</td><td data-label="Message">${esc(x.message)}</td></tr>`).join("")
+      : `<tr><td colspan="3" class="muted-cell">No findings for this run.</td></tr>`;
+    $("findingsDlg").showModal();
+  } catch (e) { toast(e.message, "err"); }
 }
 
-// Delete a run after confirmation and remove its row without reloading the table.
-async function deleteRun(id, row){
-  if(!confirm("Delete run "+id+" and its findings? This cannot be undone.")) return;
-  try{
-    await api("/runs/"+id,{method:"DELETE"});
-    delete findingsCache[id];
-    if(row) row.remove();
-    updateEmptyState();
-    $("detail").style.display="none";
-    show("Run "+id+" deleted.",true);
-  }catch(e){ show(e.message,false); }
+function openStatus(id) {
+  const run = state.runs.find(r => String(r.id) === String(id));
+  if (!run) return;
+  state.statusId = run.id;
+  $("stSub").textContent = "Run #" + run.id + " | now " + run.overall_status;
+  const list = STATUSES.includes(run.overall_status) ? STATUSES : [run.overall_status].concat(STATUSES);
+  $("stSelect").innerHTML = list.map(s => `<option${s === run.overall_status ? " selected" : ""}>${esc(s)}</option>`).join("");
+  $("statusDlg").showModal();
+}
+
+async function saveStatus() {
+  const btn = $("stSave"), id = state.statusId, value = $("stSelect").value;
+  btn.disabled = true; btn.classList.add("loading");
+  try {
+    await api(`/runs/${id}/status`, {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({overall_status: value})});
+    const run = state.runs.find(r => r.id === id);
+    if (run) run.overall_status = value;
+    renderKpis(); renderTable();
+    $("statusDlg").close();
+    toast("Run #" + id + " status changed to " + value + ".");
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.classList.remove("loading"); }
+}
+
+function askDelete(id) {
+  state.deleteId = id;
+  $("delText").textContent = "Delete run #" + id + " and all of its findings? This cannot be undone.";
+  $("deleteDlg").showModal();
+}
+
+// Delete a run and remove its row without reloading the whole table.
+async function confirmDelete() {
+  const btn = $("delConfirm"), id = state.deleteId;
+  btn.disabled = true; btn.classList.add("loading");
+  try {
+    await api("/runs/" + id, {method: "DELETE"});
+    const wasLatest = state.runs.length && String(state.runs[0].id) === String(id);
+    state.runs = state.runs.filter(r => String(r.id) !== String(id));
+    delete state.cache[id];
+    renderKpis(); renderTable();
+    if (wasLatest) loadMix();
+    $("deleteDlg").close();
+    toast("Run #" + id + " deleted.");
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.classList.remove("loading"); }
 }
 
 // Create a run: validate, disable the button, send POST /runs, reload the table.
-$("submit").addEventListener("click", async ()=>{
-  const area=$("area").value.trim(), message=$("message").value.trim();
-  if(!area || !message){ show("Please fill in the area and the message.",false); return; }   // frontend validation
-  const btn=$("submit"); btn.disabled=true; btn.textContent="Saving...";                      // prevent duplicate submit
-  try{
-    const body={overall_status:$("status").value, findings:[{area, severity:$("sev").value, message}]};
-    const r = await api("/runs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-    show("Run created with id "+r.run_id+".",true);
-    $("area").value=""; $("message").value=""; loadRuns();
-  }catch(e){ show(e.message,false); }
-  finally{ btn.disabled=false; btn.textContent="Save run"; }
-});
+async function submitRun(ev) {
+  ev.preventDefault();
+  const area = $("area").value.trim(), message = $("message").value.trim();
+  if (!area || !message) { toast("Please fill in the area and the message.", "err"); return; }
+  const btn = $("submit");
+  btn.disabled = true; btn.classList.add("loading"); btn.textContent = "Saving...";
+  try {
+    const body = {overall_status: $("status").value, findings: [{area, severity: $("sev").value, message}]};
+    const r = await api("/runs", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    toast("Run created with id " + r.run_id + ".");
+    $("area").value = ""; $("message").value = "";
+    loadRuns();
+  } catch (e) { toast(e.message, "err"); }
+  finally { btn.disabled = false; btn.classList.remove("loading"); btn.textContent = "Save run"; }
+}
 
+/* ---------- Events ---------- */
+$("runForm").addEventListener("submit", submitRun);
 $("refresh").addEventListener("click", loadRuns);
-$("closeDetail").addEventListener("click", ()=>{ $("detail").style.display="none"; });
-$("runs").addEventListener("click", e=>{
-  if(e.target.dataset.v) viewRun(e.target.dataset.v);
-  if(e.target.dataset.d) deleteRun(e.target.dataset.d, e.target.closest("tr"));
+$("search").addEventListener("input", renderTable);
+$("statusFilter").addEventListener("change", renderTable);
+$("stSave").addEventListener("click", saveStatus);
+$("delConfirm").addEventListener("click", confirmDelete);
+$("runsBody").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  if (b.dataset.act === "view") openFindings(b.dataset.id);
+  if (b.dataset.act === "status") openStatus(b.dataset.id);
+  if (b.dataset.act === "delete") askDelete(b.dataset.id);
 });
-loadRuns();
-</script></body></html>
+document.addEventListener("click", e => {                 // close buttons and a click on the dark backdrop
+  const c = e.target.closest("[data-close]");
+  if (c) $(c.dataset.close).close();
+  if (e.target.tagName === "DIALOG") e.target.close();
+});
+$("themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("dbp-theme", next); } catch (e) {}
+});
 
+loadRuns();
+</script>
+</body>
+</html>

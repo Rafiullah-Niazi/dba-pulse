@@ -75,6 +75,12 @@ class TestApi(unittest.TestCase):
         r = self.client.post("/runs", json=body)
         self.assertEqual(r.status_code, 422)
 
+    def test_analyzer_status_names_accepted(self):
+        """The analyzer gives OK, LOW, MEDIUM, HIGH or CRITICAL; the API must accept all of them."""
+        for status in ("OK", "LOW", "MEDIUM", "HIGH", "CRITICAL"):
+            r = self.client.post("/runs", json={"overall_status": status, "findings": []})
+            self.assertEqual(r.status_code, 201, status)
+
 
 if __name__ == "__main__":
     unittest.main()
