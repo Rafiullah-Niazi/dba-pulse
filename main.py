@@ -1,4 +1,4 @@
-"""DBA-Pulse - runs the full pipeline: Collector -> Analyzer -> Database -> AI summary -> Report."""
+"""DBA-Pulse - runs the full pipeline: Collector -> Analyzer -> Database -> AI summary -> Chart -> Report -> PDF."""
 import json
 import os
 import subprocess
@@ -41,9 +41,16 @@ if __name__ == "__main__":
     elif run("ai_summary.py") != 0:
         print("AI summary skipped (the report will have no summary).")
 
+    # The chart is optional too: without it the report simply has no trend section.
+    if run("charts.py") != 0:
+        print("Chart skipped (the report will have no trend chart).")
+
     if run("report_generator.py") != 0:
         print("Pipeline stopped: report_generator.py failed.")
         sys.exit(1)
 
+    if run("pdf_export.py") != 0:
+        print("PDF export skipped (the HTML report was created).")
+
     print("\nPipeline finished: data/collected_data.json -> data/analysis.json "
-          "-> data/dba_pulse.db -> data/summary.json -> data/report.html")
+          "-> data/dba_pulse.db -> data/summary.json -> data/report.html + data/report.pdf")

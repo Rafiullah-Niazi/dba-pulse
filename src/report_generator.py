@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sys
@@ -45,6 +46,8 @@ h1 { margin:0 0 4px; font-size:1.75rem; letter-spacing:-.02em; line-height:1.2; 
            padding:16px 20px; margin:0 0 24px; }
 .summary h2 { margin:0 0 6px; font-size:.78rem; text-transform:uppercase; letter-spacing:.09em; color:#2563eb; }
 .summary p { margin:0; font-size:1rem; }
+.chart { background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:12px; margin:0 0 24px; }
+.chart img { display:block; width:100%; height:auto; }
 .section { margin:6px 0 4px; font-size:1.15rem; letter-spacing:-.01em; }
 .section-note { margin:0 0 12px; color:var(--muted); font-size:.88rem; }
 .table-wrap { background:var(--surface); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); overflow:auto; }
@@ -106,6 +109,15 @@ def load_summary(path, analyzed_at):
     return summary
 
 
+def load_chart(path):
+    """Return the chart PNG as base64 text (so the report stays one file), or None if there is no chart."""
+    try:
+        with open(path, "rb") as f:
+            return base64.b64encode(f.read()).decode("ascii")
+    except OSError:
+        return None
+
+
 def sort_findings(findings):
     """Most severe findings first."""
     def rank(f):
@@ -139,6 +151,15 @@ def build_summary_box(summary):
     )
 
 
+def build_chart_box(chart_b64):
+    """Tablespace trend chart (empty text if there is no chart)."""
+    if not chart_b64:
+        return ""
+    return ("<h2 class='section'>Tablespace usage trend</h2>"
+            "<div class='chart'><img alt='Tablespace usage over the last days' "
+            f"src='data:image/png;base64,{chart_b64}'></div>")
+
+
 def build_rows(findings):
     if not findings:
         return "<tr><td colspan='3'>No findings. Database looks healthy.</td></tr>"
@@ -156,7 +177,7 @@ def build_rows(findings):
     return rows
 
 
-def build_html(data, summary=None):
+def build_html(data, summary=None, chart_b64=None):
     status = str(data.get("overall_status", "UNKNOWN")).upper()
     status_color = COLORS.get(status, "#7f8c8d")
     return f"""<!DOCTYPE html>
@@ -181,6 +202,7 @@ def build_html(data, summary=None):
 </section>
 <div class="cards">{build_summary_cards(data)}</div>
 {build_summary_box(summary)}
+{build_chart_box(chart_b64)}
 <h2 class="section">Findings</h2>
 <p class="section-note">Sorted from the most to the least serious.</p>
 <div class="table-wrap">
@@ -197,10 +219,11 @@ def build_html(data, summary=None):
 
 def generate_report(analysis_path="data/analysis.json",
                     output_path="data/report.html",
-                    summary_path="data/summary.json"):
+                    summary_path="data/summary.json",
+                    chart_path="data/tablespace_trend.png"):
     data = load_analysis(analysis_path)
     summary = load_summary(summary_path, data.get("analyzed_at"))
-    html = build_html(data, summary)
+    html = build_html(data, summary, load_chart(chart_path))
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(html)
     return output_path

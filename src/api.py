@@ -10,11 +10,12 @@ from pydantic import BaseModel, Field, field_validator
 from src import database
 
 REPORT_PATH = Path(__file__).resolve().parent.parent / "data" / "report.html"
+PDF_PATH = REPORT_PATH.with_suffix(".pdf")
 
 app = FastAPI(
     title="DBA-Pulse API",
     description="REST API for DBA-Pulse analysis runs and findings.",
-    version="1.1",
+    version="1.2",
 )
 
 # The analyzer sets the overall status to its worst severity (or OK), so the API accepts the same names.
@@ -118,6 +119,13 @@ def latest_report():
     if not REPORT_PATH.exists():
         raise HTTPException(status_code=404, detail="Report not generated yet")
     return FileResponse(REPORT_PATH, media_type="text/html")
+
+
+@app.get("/report/pdf")
+def latest_report_pdf():
+    if not PDF_PATH.exists():
+        raise HTTPException(status_code=404, detail="PDF report not generated yet")
+    return FileResponse(PDF_PATH, media_type="application/pdf", filename="dba-pulse-report.pdf")
 
 
 # The dashboard must be mounted last so it does not hide the API routes.

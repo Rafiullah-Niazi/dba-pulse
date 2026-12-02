@@ -2,9 +2,11 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
+from src import api as api_module
 from src import database
 from src.api import app
 
@@ -80,6 +82,18 @@ class TestApi(unittest.TestCase):
         for status in ("OK", "LOW", "MEDIUM", "HIGH", "CRITICAL"):
             r = self.client.post("/runs", json={"overall_status": status, "findings": []})
             self.assertEqual(r.status_code, 201, status)
+
+    def test_pdf_report_missing_gives_404(self):
+        with mock.patch.object(api_module, "PDF_PATH", Path(self.tmp) / "none.pdf"):
+            self.assertEqual(self.client.get("/report/pdf").status_code, 404)
+
+    def test_pdf_report_is_served(self):
+        pdf = Path(self.tmp) / "report.pdf"
+        pdf.write_bytes(b"%PDF-1.4 test")
+        with mock.patch.object(api_module, "PDF_PATH", pdf):
+            r = self.client.get("/report/pdf")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers["content-type"], "application/pdf")
 
 
 if __name__ == "__main__":
