@@ -83,6 +83,19 @@ class TestApi(unittest.TestCase):
             r = self.client.post("/runs", json={"overall_status": status, "findings": []})
             self.assertEqual(r.status_code, 201, status)
 
+    def test_findings_can_be_translated(self):
+        body = {"overall_status": "HIGH",
+                "findings": [{"area": "Backups", "severity": "HIGH", "message": "1 backup(s) failed."},
+                             {"area": "Notes", "severity": "LOW", "message": "typed by a person"}]}
+        run_id = self.client.post("/runs", json=body).json()["run_id"]
+        plain = self.client.get(f"/runs/{run_id}/findings").json()
+        self.assertNotIn("message_local", plain[0])                     # English: no extra field
+        for lang in ("ps", "fa"):
+            items = self.client.get(f"/runs/{run_id}/findings?lang={lang}").json()
+            self.assertNotEqual(items[0]["message_local"], items[0]["message"])   # analyzer message is translated
+            self.assertEqual(items[1]["message_local"], "typed by a person")      # other text stays unchanged
+        self.assertEqual(self.client.get(f"/runs/{run_id}/findings?lang=xx").status_code, 200)
+
     def test_pdf_report_missing_gives_404(self):
         with mock.patch.object(api_module, "PDF_PATH", Path(self.tmp) / "none.pdf"):
             self.assertEqual(self.client.get("/report/pdf").status_code, 404)

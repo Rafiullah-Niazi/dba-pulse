@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from src import database
+from src import database, i18n
 
 REPORT_PATH = Path(__file__).resolve().parent.parent / "data" / "report.html"
 PDF_PATH = REPORT_PATH.with_suffix(".pdf")
@@ -15,7 +15,7 @@ PDF_PATH = REPORT_PATH.with_suffix(".pdf")
 app = FastAPI(
     title="DBA-Pulse API",
     description="REST API for DBA-Pulse analysis runs and findings.",
-    version="1.2",
+    version="1.3",
 )
 
 # The analyzer sets the overall status to its worst severity (or OK), so the API accepts the same names.
@@ -88,9 +88,14 @@ def get_run(run_id: int):
 
 
 @app.get("/runs/{run_id}/findings")
-def get_findings(run_id: int):
+def get_findings(run_id: int, lang: str = "en"):
+    """Findings of a run. With lang=ps or lang=fa each finding also gets message_local (translated text)."""
     _get_run_or_404(run_id)
-    return [dict(f) for f in database.get_findings(run_id)]
+    findings = [dict(f) for f in database.get_findings(run_id)]
+    if lang in i18n.LANGS and lang != "en":
+        for f in findings:
+            f["message_local"] = i18n.localize_message(f["message"], lang)
+    return findings
 
 
 @app.post("/runs", status_code=201)

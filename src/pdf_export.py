@@ -108,7 +108,8 @@ def build_pdf(analysis, summary=None, chart_path=None, out_path=PDF_PATH):
     # chart
     if chart_path and Path(chart_path).exists():
         from PIL import Image as PILImage
-        w, h = PILImage.open(chart_path).size
+        with PILImage.open(chart_path) as chart_image:
+            w, h = chart_image.size
         story += [P("Tablespace usage trend", "h2"), Image(str(chart_path), width=WIDTH, height=WIDTH * h / w)]
 
     # findings table
@@ -145,8 +146,8 @@ def main():
     except (FileNotFoundError, ValueError) as exc:
         print(f"ERROR: {exc}")
         return 1
-    summary = rg.load_summary(str(SUMMARY_PATH), analysis.get("analyzed_at"))
-    path = build_pdf(analysis, summary, CHART_PATH)
+    summary = rg.pick_summary(rg.load_summary(str(SUMMARY_PATH), analysis.get("analyzed_at")), analysis, "en")
+    path = build_pdf(analysis, summary, CHART_PATH)  # the PDF is in English; use Print in the report for Pashto or Dari
     print(f"PDF report saved to {path}")
     return 0
 
