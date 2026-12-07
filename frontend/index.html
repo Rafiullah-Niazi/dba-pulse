@@ -233,6 +233,9 @@ dialog.narrow{width:min(440px,calc(100vw - 28px))}
   .tbl td.muted-cell{display:block}.tbl td.muted-cell::before{display:none}
   .toasts{top:68px;inset-inline-end:10px}
 }
+/* Small phones: keep the DBA-Pulse name on one line (show only the logo when space is very tight) */
+.brand span{white-space:nowrap}
+@media (max-width:560px){.brand span{display:none}.nav-in{gap:8px}.nav-actions{gap:6px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
